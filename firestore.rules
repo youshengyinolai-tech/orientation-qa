@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// Firestore セキュリティルール
+// ログインの仕組みは使わない。代わりに「書き込める内容の形」を制限する。
+//   質問の作成：200文字以内・いいね0・ピンなし・サーバー時刻 など
+//   質問の更新：いいね +1 だけ、または status / pinned の変更だけ
+//   削除：不可
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 標準は自動表示。設定ドキュメントで approval になっているときだけ承認制
+    function isAutoMode() {
+      let path = /databases/$(database)/documents/settings/global;
+      return !exists(path) || get(path).data.mode != 'approval';
+    }
+
+    match /questions/{id} {
+      allow read: if true;
+
+      allow create: if
+        request.resource.data.keys().hasOnly(['text', 'category', 'status', 'likes', 'pinned', 'createdAt'])
+        && request.resource.data.keys().hasAll(['text', 'category', 'status', 'likes', 'pinned', 'createdAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.trim().size() > 0
+        && request.resource.data.text.size() <= 200
+        && request.resource.data.category in ['course', 'club', 'life', 'other', '']
+        && request.resource.data.likes == 0
+        && request.resource.data.pinned == false
+        && request.resource.data.createdAt == request.time
+        // 承認待ちは常にOK。いきなり表示中にできるのは自動表示モードのときだけ
+        && (request.resource.data.status == 'pending'
+            || (request.resource.data.status == 'displayed' && isAutoMode()));
+
+      allow update: if
+        // いいね：表示中の質問に +1 だけ
+        (resource.data.status == 'displayed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+          && request.resource.data.likes == resource.data.likes + 1)
+        // 管理画面の操作：status と pinned だけ
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'pinned'])
+          && request.resource.data.status in ['pending', 'displayed', 'answered', 'hidden']
+          && request.resource.data.pinned is bool);
+
+      allow delete: if false;
+    }
+
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if docId == 'global'
+        && request.resource.data.keys().hasOnly(['mode'])
+        && request.resource.data.mode in ['auto', 'approval'];
+    }
+  }
+}

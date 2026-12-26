@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>質問チャット｜新入生説明会</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<!-- 学生用 投稿ページ（QRコードの読み取り先）— チャット形式 -->
+<body data-page="submit" class="page-submit">
+  <header class="chat-header">
+    <div>
+      <h1>新入生説明会 質問チャット</h1>
+      <p>匿名で送れます。名前や端末の情報は保存されません。</p>
+    </div>
+    <span id="conn" class="conn" hidden>オフライン</span>
+  </header>
+
+  <!-- いま回答中（ピン留め）の質問 -->
+  <div id="pinned-banner" class="pinned-banner" hidden>
+    <span class="badge-now">いま回答中</span>
+    <p id="pinned-text"></p>
+  </div>
+
+  <!-- タイムライン（下が最新） -->
+  <main id="timeline" class="timeline">
+    <p id="chat-empty" class="empty">まだ質問はありません。<br>最初の質問をどうぞ！</p>
+    <ul id="chat-list" class="chat-list"></ul>
+    <button id="new-pill" class="new-pill" type="button" hidden>新しい質問 ↓</button>
+  </main>
+
+  <!-- 入力欄 -->
+  <form id="composer" class="composer" novalidate>
+    <p id="form-msg" class="form-msg" role="status" aria-live="polite" hidden></p>
+    <div class="chips" role="group" aria-label="カテゴリ（任意）">
+      <label class="chip"><input type="checkbox" name="category" value="course"><span>履修登録</span></label>
+      <label class="chip"><input type="checkbox" name="category" value="club"><span>サークル</span></label>
+      <label class="chip"><input type="checkbox" name="category" value="life"><span>バイト・生活</span></label>
+      <label class="chip"><input type="checkbox" name="category" value="other"><span>その他</span></label>
+    </div>
+    <div class="composer-row">
+      <label for="q-text" class="visually-hidden">質問内容</label>
+      <textarea id="q-text" rows="1" placeholder="質問を入力（匿名）"></textarea>
+      <button id="submit-btn" type="submit" class="send-btn" disabled>送信</button>
+    </div>
+    <div class="counter" hidden><span id="char-count">0</span> / 200</div>
+  </form>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>質問ボード（投影用）</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<!-- プロジェクター投影用。ブラウザを全画面（F11 / ⌃⌘F）にして使う -->
+<body data-page="screen" class="page-screen">
+  <header class="screen-header">
+    <h1>質問ボード</h1>
+    <div class="screen-meta">
+      <span id="conn" class="conn" hidden>再接続中…</span>
+      <span id="screen-count">0件</span>
+    </div>
+  </header>
+
+  <div class="screen-main">
+    <!-- ピン留め（いま回答中）の質問 -->
+    <section id="pinned-area" class="pinned-area" hidden></section>
+    <!-- 表示中の質問（新しい順） -->
+    <main id="board" class="board"></main>
+    <p id="screen-empty" class="screen-empty">右下のQRコードをスマホで読み取って質問してください</p>
+  </div>
+
+  <!-- 常時表示のQRコード（クリック or Qキーで拡大） -->
+  <button id="qr-corner" class="qr-corner" type="button" aria-label="QRコードを拡大">
+    <div id="qr-small"></div>
+    <span>匿名で質問できます</span>
+  </button>
+
+  <div id="qr-overlay" class="qr-overlay" hidden>
+    <div class="qr-overlay-inner">
+      <div id="qr-large"></div>
+      <p id="qr-url"></p>
+      <p class="qr-hint">クリック / Q / Esc で閉じる</p>
+    </div>
+  </div>
+
+  <!-- QRコード生成ライブラリ（qrcode.js）。app.js より先に読み込む -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

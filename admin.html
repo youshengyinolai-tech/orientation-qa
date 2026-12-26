@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>モデレーター｜質問ボード</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<!-- スタッフ用ダッシュボード -->
+<body data-page="admin" class="page-admin">
+  <!-- ログイン画面（ログイン状態が分かるまで両方とも hidden） -->
+  <section id="login-view" class="login-view" hidden>
+    <form id="login-form" class="login-card">
+      <h1>スタッフ用ダッシュボード</h1>
+      <label for="passcode">パスコード</label>
+      <input id="passcode" type="password" autocomplete="current-password" required>
+      <button id="login-btn" type="submit" class="btn-primary">ログイン</button>
+      <p id="login-msg" class="form-msg is-error" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- ダッシュボード -->
+  <div id="dash-view" hidden>
+    <header class="admin-header">
+      <h1>モデレーター</h1>
+      <label class="mode-switch" title="ON：投稿は即スクリーンへ / OFF：スタッフの承認が必要">
+        <input type="checkbox" id="mode-toggle">
+        <span class="switch" aria-hidden="true"></span>
+        <span id="mode-label">承認モード</span>
+      </label>
+      <span id="admin-conn" class="conn" hidden>再接続中…</span>
+      <a href="screen.html" target="_blank" rel="noopener">投影画面を開く ↗</a>
+      <button id="logout-btn" type="button" class="btn-ghost">ログアウト</button>
+    </header>
+
+    <nav id="filters" class="filters">
+      <button type="button" class="filter is-active" data-filter="all">すべて <span class="pill" data-count="all">0</span></button>
+      <button type="button" class="filter" data-filter="pending">承認待ち <span class="pill" data-count="pending">0</span></button>
+      <button type="button" class="filter" data-filter="displayed">表示中 <span class="pill" data-count="displayed">0</span></button>
+      <button type="button" class="filter" data-filter="answered">回答済 <span class="pill" data-count="answered">0</span></button>
+      <button type="button" class="filter" data-filter="hidden">非表示 <span class="pill" data-count="hidden">0</span></button>
+    </nav>
+
+    <ul id="admin-list" class="admin-list"></ul>
+    <p id="admin-empty" class="empty" hidden>該当する質問はありません</p>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
