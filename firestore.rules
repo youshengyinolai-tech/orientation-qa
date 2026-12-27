@@ -18,12 +18,15 @@ service cloud.firestore {
       allow read: if true;
 
       allow create: if
-        request.resource.data.keys().hasOnly(['text', 'category', 'status', 'likes', 'pinned', 'createdAt'])
+        request.resource.data.keys().hasOnly(['text', 'category', 'dept', 'status', 'likes', 'pinned', 'createdAt'])
         && request.resource.data.keys().hasAll(['text', 'category', 'status', 'likes', 'pinned', 'createdAt'])
         && request.resource.data.text is string
         && request.resource.data.text.trim().size() > 0
         && request.resource.data.text.size() <= 200
         && request.resource.data.category in ['course', 'club', 'life', 'other', '']
+        // 学部・学科（任意）：30文字以内
+        && request.resource.data.get('dept', '') is string
+        && request.resource.data.get('dept', '').size() <= 30
         && request.resource.data.likes == 0
         && request.resource.data.pinned == false
         && request.resource.data.createdAt == request.time

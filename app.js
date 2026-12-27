@@ -10,6 +10,7 @@
  *   questions/{自動ID}
  *     text      : string   質問本文（200文字以内）
  *     category  : string   "course" | "club" | "life" | "other" | ""（未選択）
+ *     dept      : string   学部・学科（30文字以内・任意。選ばないときは ""）
  *     status    : string   "pending" | "displayed" | "answered" | "hidden"
  *     likes     : number   いいね数
  *     pinned    : boolean  スクリーン上部に強調表示するか（ピン）
@@ -18,8 +19,8 @@
  *     mode      : "auto"（自動表示）| "approval"（承認制）
  *
  * 匿名性：IP・端末ID・アカウントは一切保存しない。
- *   端末側の localStorage に「いいね済みの質問ID」「自分が送った質問ID」だけ置く
- *   （サーバーには送られない）。
+ *   端末側の localStorage に「いいね済みの質問ID」「自分が送った質問ID」「学部・学科」を置く
+ *   （学部・学科だけは、本人が選んだ場合に質問と一緒に送られる）。
  * ============================================================ */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -47,6 +48,20 @@ const firebaseConfig = {
 
 /* ▼ スタッフ用ダッシュボード（admin.html）のパスコード。本番前に必ず変更する。 */
 const ADMIN_PASSCODE = "1234";
+
+/* ▼ 学部・学科の選択肢（2027年度 一般選抜要項の募集学科）。
+ *   "学部名": ["学科名", ...]　学科がない学部は [] にする。
+ *   「学部名 学科名」で30文字以内（firestore.rules と揃える）。 */
+const DEPARTMENTS = {
+  "理学部第一部": ["数学科", "物理学科", "化学科", "応用数学科", "応用化学科", "科学コミュニケーション学科"],
+  "工学部": ["建築学科", "工業化学科", "電気工学科", "情報工学科", "機械工学科"],
+  "薬学部": ["薬学科", "生命創薬科学科"],
+  "創域理工学部": ["数理科学科", "先端物理学科", "生命生物科学科", "建築学科", "先端化学科", "電気電子情報工学科", "機械航空宇宙工学科", "社会基盤工学科"],
+  "創域情報学部": ["情報理工学科"],
+  "先進工学部": ["電子システム工学科", "マテリアル創成工学科", "生命システム工学科", "物理工学科", "機能デザイン工学科"],
+  "経営学部": ["経営学科", "ビジネスエコノミクス学科", "国際デザイン経営学科"],
+  "理学部第二部": ["数学科", "物理学科", "化学科"],
+};
 
 /* QRコードに埋め込む投稿ページのURL。
  * 空のままなら screen.html と同じ場所にある index.html を自動で使う。 */
@@ -92,6 +107,7 @@ function readQuestion(snap) {
     id: snap.id,
     text: d.text ?? "",
     category: d.category ?? "",
+    dept: d.dept ?? "",
     status: d.status ?? "pending",
     likes: d.likes ?? 0,
     pinned: !!d.pinned,
@@ -149,6 +165,55 @@ function initSubmit() {
   const liked = loadSet("qa_liked"); // いいね済みの質問ID
   const mine = loadSet("qa_mine");   // 自分が送った質問ID（吹き出しを右側に出すため）
 
+  /* --- 学部・学科：最初に開いたときに聞く（任意）。端末に保存し、次からは聞かない ---
+   * 上のタブで学部を選び、下の学科を押すと決定。 */
+  const deptDialog = $("#dept-dialog");
+  const deptName = (faculty, d) => (d ? `${faculty} ${d}` : faculty);
+  const deptsOf = (faculty) => (DEPARTMENTS[faculty].length ? DEPARTMENTS[faculty] : [""]); // 学科なし＝学部だけ
+  const facultyOf = (name) => Object.keys(DEPARTMENTS)
+    .find((f) => deptsOf(f).some((d) => deptName(f, d) === name));
+
+  let dept = localStorage.getItem("qa_dept"); // null = まだ聞いていない / "" = 選ばない
+  if (dept && !facultyOf(dept)) dept = null;  // 選択肢にないものが残っていたら選び直してもらう
+
+  function setDept(value) {
+    dept = value;
+    localStorage.setItem("qa_dept", dept);
+    $("#dept-edit").textContent = dept || "学部・学科";
+  }
+  function choice(label, on, onClick) {
+    const b = el("button", on ? "is-on" : "", label);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(on));
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  function showFaculty(faculty) {
+    const tabs = $("#faculty-tabs");
+    if (!tabs.children.length) {
+      tabs.append(...Object.keys(DEPARTMENTS).map((f) => choice(f, false, () => showFaculty(f))));
+    }
+    [...tabs.children].forEach((b) => {
+      const on = b.textContent === faculty;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    $("#dept-list").replaceChildren(...deptsOf(faculty).map((d) => {
+      const name = deptName(faculty, d);
+      return choice(d || faculty, name === dept, () => { setDept(name); deptDialog.close(); });
+    }));
+  }
+  function askDept() {
+    showFaculty(facultyOf(dept) ?? Object.keys(DEPARTMENTS)[0]);
+    deptDialog.showModal();
+  }
+  $("#dept-edit").addEventListener("click", askDept);
+  $("#dept-skip").addEventListener("click", () => { setDept(""); deptDialog.close(); });
+  // Esc や「戻る」で閉じたとき：初回なら「選ばない」、2回目以降は変更なし
+  deptDialog.addEventListener("close", () => { if (dept === null) setDept(""); });
+  if (dept === null) askDept();
+  else setDept(dept);
+
   /* --- カテゴリ：1つだけ選べる・もう一度押すと解除 --- */
   chips.forEach((c) => c.addEventListener("change", () => {
     if (c.checked) chips.forEach((o) => { if (o !== c) o.checked = false; });
@@ -196,6 +261,7 @@ function initSubmit() {
     return withTimeout(setDoc(doc(questionsCol, id), {
       text,
       category,
+      dept: dept ?? "",
       status,
       likes: 0,
       pinned: false,
@@ -298,7 +364,8 @@ function initSubmit() {
         + (q.status === "answered" ? " is-answered" : ""));
 
       const bubble = el("div", "bubble");
-      if (CATEGORIES[q.category]) bubble.append(el("span", "cat-tag", CATEGORIES[q.category]));
+      if (CATEGORIES[q.category]) bubble.append(el("span", `cat-tag c-${q.category}`, CATEGORIES[q.category]));
+      if (q.dept) bubble.append(el("span", "dept", q.dept));
       bubble.append(el("p", "text", q.text));
 
       const foot = el("div", "msg-foot");
@@ -351,7 +418,8 @@ function initSubmit() {
     where("status", "in", ["displayed", "answered"]),
     orderBy("createdAt", "desc"),
     limit(CHAT_LIMIT));
-  const pinnedQuery = query(questionsCol, where("pinned", "==", true), limit(1));
+  const pinnedQuery = query(questionsCol,
+    where("status", "==", "displayed"), where("pinned", "==", true), limit(1));
 
   let unsubs = [];
   function subscribe() {
@@ -429,10 +497,17 @@ function initScreen() {
     const tags = card.querySelector(".card-tags");
     tags.replaceChildren();
     if (q.pinned) tags.append(el("span", "badge-now", "回答中"));
-    if (CATEGORIES[q.category]) tags.append(el("span", "cat-tag", CATEGORIES[q.category]));
+    if (CATEGORIES[q.category]) tags.append(el("span", `cat-tag c-${q.category}`, CATEGORIES[q.category]));
+    if (q.dept) tags.append(el("span", "dept", q.dept));
     card.querySelector(".card-text").textContent = q.text;
     card.querySelector(".likes").textContent = q.likes > 0 ? `👍 ${q.likes}` : "";
   }
+
+  /* --- チャットのように流す（下が最新） ---
+   * 新しい質問が来たら一番下へ送る。古い質問は上へ流れていく（マウスで上に戻して読める）。 */
+  const isNearBottom = () => board.scrollHeight - board.scrollTop - board.clientHeight < 120;
+  const scrollToBottom = (behavior) => board.scrollTo({ top: board.scrollHeight, behavior });
+  addEventListener("resize", () => scrollToBottom("instant")); // 全画面への切り替えなど
 
   // includeMetadataChanges: 通信が切れてキャッシュ表示になったことも検知する
   onSnapshot(query(questionsCol, where("status", "==", "displayed")),
@@ -440,24 +515,31 @@ function initScreen() {
     (snap) => {
       $("#conn").hidden = !snap.metadata.fromCache;
 
-      const items = snap.docs.map(readQuestion).sort((a, b) => b.createdAt - a.createdAt);
+      const wasNearBottom = isNearBottom();
+      const items = snap.docs.map(readQuestion).sort((a, b) => a.createdAt - b.createdAt); // 古い順
       const alive = new Set(items.map((q) => q.id));
 
       // 表示対象から外れたカードを削除
       for (const [id, node] of nodes) {
         if (!alive.has(id)) { node.remove(); nodes.delete(id); }
       }
-      // 追加・更新しつつ、正しい順番・正しい場所に並べる
+      // 追加・更新しつつ、正しい順番・正しい場所に並べる（位置が変わらないカードは動かさない）
+      const next = { pinned: 0, board: 0 };
+      let hasNew = false;
       for (const q of items) {
         let card = nodes.get(q.id);
-        if (!card) { card = buildCard(q); nodes.set(q.id, card); }
+        if (!card) { card = buildCard(q); nodes.set(q.id, card); hasNew = true; }
         updateCard(card, q);
-        (q.pinned ? pinnedArea : board).append(card);
+        const area = q.pinned ? pinnedArea : board;
+        const at = area.children[next[q.pinned ? "pinned" : "board"]++] ?? null;
+        if (at !== card) area.insertBefore(card, at);
       }
 
       pinnedArea.hidden = !items.some((q) => q.pinned);
       $("#screen-empty").hidden = items.length > 0;
       $("#screen-count").textContent = `${items.length}件`;
+      if (firstLoad) scrollToBottom("instant");
+      else if (hasNew || wasNearBottom) scrollToBottom("smooth");
       firstLoad = false;
     },
     (err) => { console.error("screen:", err); $("#conn").hidden = false; });
@@ -488,6 +570,8 @@ function initAdmin() {
       unsubQuestions?.();
       unsubSettings?.();
       unsubQuestions = unsubSettings = null;
+      all = [];
+      list.replaceChildren(); // ログアウト後に質問を残さない
       $("#passcode").focus();
     }
   }
@@ -560,7 +644,8 @@ function initAdmin() {
     const meta = el("div", "meta");
     meta.append(el("span", `status-badge s-${q.status}`, STATUS_LABELS[q.status] ?? q.status));
     if (q.pinned) meta.append(el("span", "badge-now", "ピン中"));
-    if (CATEGORIES[q.category]) meta.append(el("span", "cat-tag", CATEGORIES[q.category]));
+    if (CATEGORIES[q.category]) meta.append(el("span", `cat-tag c-${q.category}`, CATEGORIES[q.category]));
+    if (q.dept) meta.append(el("span", "dept", q.dept));
     meta.append(el("span", "", formatTime(q.createdAt)), el("span", "", `👍 ${q.likes}`));
 
     const actions = el("div", "actions");

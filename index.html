@@ -14,7 +14,17 @@
       <p>匿名で送れます。名前や端末の情報は保存されません。</p>
     </div>
     <span id="conn" class="conn" hidden>オフライン</span>
+    <button id="dept-edit" class="dept-edit" type="button">学部・学科</button>
   </header>
+
+  <!-- 最初に開いたときの学部・学科の選択（ヘッダーのボタンからも開ける）。選択肢は app.js の DEPARTMENTS -->
+  <dialog id="dept-dialog" class="dept-dialog" aria-labelledby="dept-title">
+    <h2 id="dept-title">学部・学科</h2>
+    <p>選ぶと、質問と一緒に表示されます。</p>
+    <div id="faculty-tabs" class="faculty-tabs" role="group" aria-label="学部"></div>
+    <div id="dept-list" class="dept-list" role="group" aria-label="学科"></div>
+    <button id="dept-skip" type="button" class="btn-plain">選ばないで進む</button>
+  </dialog>
 
   <!-- いま回答中（ピン留め）の質問 -->
   <div id="pinned-banner" class="pinned-banner" hidden>
